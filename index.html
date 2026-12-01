@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>N5 Sensei</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--text:#1f1f1f;--muted:#6b6b6b;--accent:#c0392b;--line:#e6e0d6;--ok:#2e8b57;--bad:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a19;--card:#262524;--text:#eee;--muted:#a09b93;--accent:#e5604f;--line:#3a3836;--ok:#4cc38a;--bad:#ff7a6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1a19;--card:#262524;--text:#eee;--muted:#a09b93;--accent:#e5604f;--line:#3a3836;--ok:#4cc38a;--bad:#ff7a6b;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;line-height:1.5}
+header{padding:10px 14px 0;font-weight:700;font-size:18px}header span{color:var(--accent)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 14px;border-bottom:1px solid var(--line)}
+nav button,.btn{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}
+nav button.on,.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{flex:1;overflow-y:auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.muted{color:var(--muted);font-size:14px}h3{margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;direction:ltr}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:center;padding:6px 2px;cursor:pointer}
+.cell b{display:block;font-size:24px;font-weight:500}.cell i{font-size:12px;color:var(--muted);font-style:normal}
+.fc{background:var(--card);border:1px solid var(--line);border-radius:16px;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;cursor:pointer;margin:10px 0}
+.fc b{font-size:38px;font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.opt{display:block;width:100%;text-align:start;margin:6px 0;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:11px;font-size:16px;cursor:pointer}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--card))}
+.big{font-size:44px;text-align:center;margin:8px 0}
+#chat{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.msg{max-width:88%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+.bot{background:var(--card);border:1px solid var(--line);align-self:flex-start}.me{background:var(--accent);color:#fff;align-self:flex-end}
+.inrow{display:flex;gap:8px}.inrow input,.oth{flex:1;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:11px;font-size:16px;width:100%;box-sizing:border-box}
+</style>
+</head>
+<body>
+<header>🇯🇵 N5 <span>Sensei</span></header>
+<nav id="nav"></nav>
+<main id="m"></main>
+<script>
+const CL=(typeof window.claude!=="undefined"&&window.claude)||{use:()=>Promise.reject(new Error("no claude"))};
+const $=s=>document.querySelector(s);
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function say(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="ja-JP";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function btn(t,f,c){const b=el("button","btn "+(c||""),t);b.onclick=f;return b}
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+const HI="あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん".split("");
+const RO="a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa wo n".split(" ");
+const kata=c=>String.fromCharCode(c.charCodeAt(0)+96);
+const parse=s=>s.split(";").map(r=>r.split("|"));
+const V=parse("わたし|watashi|I;あなた|anata|you;ひと|hito|person;ともだち|tomodachi|friend;せんせい|sensei|teacher;がくせい|gakusei|student;みず|mizu|water;おちゃ|ocha|tea;ごはん|gohan|rice, meal;たべる|taberu|to eat;のむ|nomu|to drink;いく|iku|to go;くる|kuru|to come;みる|miru|to see, to watch;きく|kiku|to listen, to hear;よむ|yomu|to read;かく|kaku|to write;はなす|hanasu|to speak;かう|kau|to buy;ねる|neru|to sleep;おきる|okiru|to wake up;する|suru|to do;いる|iru|to be (living things);ある|aru|to be (things);おおきい|ookii|big;ちいさい|chiisai|small;あたらしい|atarashii|new;ふるい|furui|old;たかい|takai|high, expensive;やすい|yasui|cheap;おいしい|oishii|delicious;あつい|atsui|hot;さむい|samui|cold;いい|ii|good;がっこう|gakkou|school;いえ|ie|house;えき|eki|station;でんしゃ|densha|train;くるま|kuruma|car;ほん|hon|book;なに|nani|what;だれ|dare|who;どこ|doko|where;いつ|itsu|when;いくら|ikura|how much;きょう|kyou|today;あした|ashita|tomorrow;きのう|kinou|yesterday;いま|ima|now;まいにち|mainichi|every day;あさ|asa|morning;よる|yoru|night;はは|haha|my mother;ちち|chichi|my father;おかあさん|okaasan|someone else’s mother;おとうさん|otousan|someone else’s father;いぬ|inu|dog;ねこ|neko|cat;さかな|sakana|fish;りんご|ringo|apple");
+const K=parse("日|nichi, hi|day, sun;月|getsu, tsuki|moon, month;火|ka, hi|fire;水|sui, mizu|water;木|moku, ki|tree, wood;金|kin, kane|gold, money;土|do, tsuchi|earth, soil;人|jin, hito|person;山|san, yama|mountain;川|kawa|river;大|dai, ookii|big;小|shou, chiisai|small;中|chuu, naka|middle, inside;上|ue, jou|up, above;下|shita, ka|down, below;目|me|eye;口|kuchi|mouth;手|te|hand;本|hon|book, origin;学|gaku|study;生|sei, umu|life, birth;先|sen, saki|previous, ahead;年|nen, toshi|year;何|nani|what;白|shiro, haku|white;百|hyaku|hundred;千|sen|thousand;一|ichi|one;二|ni|two;三|san|three;食|shoku, taberu|eat;見|mi(ru)|see;行|i(ku), kou|go;来|ku(ru)|come;出|de(ru)|go out;入|hairu, nyuu|enter;休|yasumu|rest;国|kuni, koku|country;男|otoko|man;女|onna|woman;子|ko|child");
+const G=[
+["です / だ","Noun A は Noun B です","Means “A is B”. です at the end makes the sentence polite.","わたしは がくせい です。","I am a student."],
+["か","Sentence + か","Put か at the end of a sentence to make it a question.","これは ほん ですか。","Is this a book?"],
+["の","A の B","Shows possession: A’s B.","わたしの ほん","my book"],
+["を","Object を Verb","Marks the thing the action is done to.","みずを のみます。","I drink water."],
+["に / へ","Place に いきます","Marks the destination. に also marks a point in time.","がっこうに いきます。","I go to school."],
+["で","Place で Verb","Marks where an action happens, or the means used.","えきで あいます。","We meet at the station."],
+["ます-form","～ます / ～ません / ～ました","Polite verb forms: do, do not, did.","たべます / たべません / たべました","eat / do not eat / ate"],
+["と / も","A と B / A も","と means “and, with”. も means “also”.","ともだちと いきます。","I go with a friend."],
+["が (すき)","Thing が すき です","Use が with likes and wants.","ねこが すき です。","I like cats."],
+["～たい","Verb (stem) + たい","Say that you want to do something.","みずが のみたい です。","I want to drink water."],
+["～て ください","Verb て-form + ください","A polite request: please do…","みせて ください。","Please show me."],
+["～ています","Verb て-form + います","Something is happening now.","たべて います。","I am eating."],
+["あります / います","Thing が あります","Existence: あります for things, います for living beings.","ほんが あります。","There is a book."],
+["～ましょう","Verb (stem) + ましょう","A suggestion: let’s…","いきましょう。","Let’s go."]];
+const U={home:"Home",kana:"Kana",vocab:"Vocab",kanji:"Kanji",grammar:"Grammar",quiz:"Quiz",sensei:"Sensei",
+h_exam:"What is the N5 exam like?",h_exam_t:"JLPT N5 has 3 parts: Vocabulary, Grammar + Reading, and Listening. The total is 180 points. You need 80 to pass, with at least 38 in Language Knowledge + Reading and at least 19 in Listening. Check jlpt.jp for the official rules.",
+h_plan:"Study plan",p1:"1) Learn Kana (hiragana + katakana) first",p2:"2) Every day: 10 new words and 3 kanji",p3:"3) Learn one grammar point a day and make your own sentences",p4:"4) Take a quiz every day and review your mistakes",p5:"5) Talk to Sensei in Japanese and ask for mock tests",p6:"6) Listen to Japanese audio (🔊 buttons) every day for Listening",
+h_app:"What is in this app",h_app_t:"A kana chart with audio, vocabulary flashcards, kanji, grammar, quizzes, and an AI Sensei to practice with.",
+kana_note:"Tap a character to hear it. Voiced sounds (が, ざ…) and combined sounds (きゃ…) come later.",tapflip:"tap the card to flip",reading:"Reading",meaning:"Meaning",shuffle:"Shuffle",
+q:"Question",q1:"What is the reading of this hiragana?",q2:"What is the reading of this katakana?",q3:"What does this word mean?",q4:"How do you say this in Japanese?",q5:"What does this kanji mean?",
+next:"Next question",result:"See result",again:"Try again",score:"Your score",
+greet:"Hello! I am your N5 Sensei. Ask me for a mock test, a grammar lesson, or practice talking in Japanese.",
+s1:"Give me an N5 mock test",s2:"Where are my mistakes?",s3:"What should I study today?",s4:"Explain a grammar point",ph:"Type here…",send:"Send",
+nosample:"Sensei is not available on this site yet.",err:"Something went wrong. Please try again."};
+const t=k=>T(U[k]);
+let LANG=null,TR={},senseiNode=null,sample=null,busy=false;const hist=[];
+const T=s=>TR[s]||s;
+const M=$("#m"),nav=$("#nav");
+const isEn=()=>LANG==="English";
+
+function engStrings(){return [...new Set([...Object.values(U),...V.map(x=>x[2]),...K.map(x=>x[2]),...G.flatMap(g=>[g[1],g[2],g[4]])])]}
+async function translateAll(){
+ const key="tr_"+LANG;
+ try{const c=localStorage.getItem(key);if(c){TR=JSON.parse(c);return true}}catch(e){}
+ const s=await CL.use("sample").catch(()=>null);if(!s)return false;
+ const all=engStrings();
+ for(let i=0;i<all.length;i+=60){const part=all.slice(i,i+60);
+  const r=await s("Translate each English string in this JSON array into "+LANG+", written in that language’s native script. Keep Japanese characters, romaji and symbols unchanged. Reply with ONLY a JSON array of the same length and order:\n"+JSON.stringify(part),{modelTier:"quick"});
+  const arr=JSON.parse(r.text.replace(/```json|```/g,"").trim());
+  part.forEach((p,j)=>{if(arr[j])TR[p]=arr[j]})}
+ try{localStorage.setItem(key,JSON.stringify(TR))}catch(e){}
+ return true}
+
+async function boot(){
+ TR={};senseiNode=null;hist.length=0;nav.replaceChildren();
+ M.dir=nav.dir=["Arabic","Urdu"].includes(LANG)?"rtl":"ltr";
+ if(!isEn()){M.replaceChildren(el("div","muted","Preparing the app in "+LANG+"…"));
+  try{await translateAll()}catch(e){TR={}}}
+ const tabs=[["home",home],["kana",kana],["vocab",vocab],["kanji",kanji],["grammar",grammar],["quiz",quiz],["sensei",sensei]];
+ tabs.forEach(([k,f])=>nav.appendChild(tab(t(k),f)));
+ nav.appendChild(tab("🌐",langScreen));
+ nav.children[0].click()}
+function tab(label,f){const b=el("button","",label);b.onclick=()=>{[...nav.children].forEach(x=>x.classList.remove("on"));b.classList.add("on");M.replaceChildren();f(M);M.scrollTop=0};return b}
+
+function langScreen(m){
+ m.replaceChildren(el("h3","","Which language do you want to learn Japanese in?"),el("div","muted","Everything in the app will be shown in the language you choose. You can change it later with the 🌐 button."));
+ const set=l=>{LANG=l;try{localStorage.setItem("lang",l)}catch(e){}boot()};
+ [["বাংলা","Bengali"],["English","English"],["हिन्दी","Hindi"],["اردو","Urdu"],["नेपाली","Nepali"],["العربية","Arabic"],["Bahasa Indonesia","Indonesian"],["Tiếng Việt","Vietnamese"]].forEach(([n,l])=>{const b=el("button","opt",n);b.onclick=()=>set(l);m.append(b)});
+ const inp=el("input","oth");inp.placeholder="Other language…";
+ m.append(inp,btn("OK",()=>inp.value.trim()&&set(inp.value.trim()),"pri"))}
+
+function home(m){
+ let c=el("div","card");c.append(el("h3","",t("h_exam")),el("div","muted",t("h_exam_t")));m.append(c);
+ c=el("div","card");c.append(el("h3","",t("h_plan")));["p1","p2","p3","p4","p5","p6"].forEach(k=>c.append(el("div","",t(k))));m.append(c);
+ c=el("div","card");c.append(el("h3","",t("h_app")),el("div","muted",t("h_app_t")));m.append(c)}
+
+function kana(m){
+ let kt=false;const top=el("div","row"),g=el("div","grid");
+ const draw=()=>{g.replaceChildren();HI.forEach((h,i)=>{const ch=kt?kata(h):h,c=el("div","cell");c.append(el("b","",ch),el("i","",RO[i]));c.onclick=()=>say(ch);g.appendChild(c)})};
+ top.append(btn("ひらがな",()=>{kt=false;draw()}),btn("カタカナ",()=>{kt=true;draw()}));
+ m.append(top,el("div","muted","🔊 "+t("kana_note")),g);draw()}
+
+function flash(m,list,front,back){
+ let i=0,fl=false,L=list.slice();const box=el("div","fc"),info=el("div","muted"),r=el("div","row");
+ const draw=()=>{box.replaceChildren(...(fl?back(L[i]):front(L[i])));info.textContent=(i+1)+" / "+L.length+" · "+t("tapflip")};
+ box.onclick=()=>{fl=!fl;draw()};
+ const go=d=>{i=(i+d+L.length)%L.length;fl=false;draw()};
+ r.append(btn("◀",()=>go(-1)),btn("▶",()=>go(1),"pri"),btn("🔊",()=>say(L[i][0])),btn(t("shuffle"),()=>{L=shuf(L);i=0;fl=false;draw()}));
+ m.append(info,box,r);draw()}
+function vocab(m){flash(m,V,x=>[el("b","",x[0])],x=>[el("b","",x[0]),el("div","",x[1]),el("div","",T(x[2]))])}
+function kanji(m){flash(m,K,x=>[el("b","",x[0])],x=>[el("b","",x[0]),el("div","",t("reading")+": "+x[1]),el("div","",t("meaning")+": "+T(x[2]))])}
+
+function grammar(m){G.forEach(g=>{const c=el("div","card");c.append(el("h3","",g[0]),el("div","muted",T(g[1])),el("div","",T(g[2])),el("div","",g[3]+"  ("+T(g[4])+")"));m.append(c)})}
+
+function quiz(m){
+ const rnd=a=>a[Math.floor(Math.random()*a.length)],ri=()=>Math.floor(Math.random()*46);
+ const pools=[
+  ()=>{const i=ri();return{q:HI[i],a:RO[i],all:RO,t:"q1"}},
+  ()=>{const i=ri();return{q:kata(HI[i]),a:RO[i],all:RO,t:"q2"}},
+  ()=>{const x=rnd(V);return{q:x[0],a:T(x[2]),all:V.map(v=>T(v[2])),t:"q3"}},
+  ()=>{const x=rnd(V);return{q:T(x[2]),a:x[0],all:V.map(v=>v[0]),t:"q4"}},
+  ()=>{const x=rnd(K);return{q:x[0],a:T(x[2]),all:K.map(v=>T(v[2])),t:"q5"}}];
+ let n=0,score=0,wrong=[];
+ const next=()=>{
+  m.replaceChildren();
+  if(n>=10){const c=el("div","card");c.append(el("h3","",t("score")+": "+score+" / 10"));
+   wrong.forEach(w=>c.append(el("div","muted",w.q+" → "+w.a)));
+   c.append(btn(t("again"),()=>{n=0;score=0;wrong=[];next()},"pri"));m.append(c);return}
+  const p=rnd(pools)();
+  const opts=shuf([p.a,...shuf([...new Set(p.all)].filter(x=>x!==p.a)).slice(0,3)]);
+  m.append(el("div","muted",t("q")+" "+(n+1)+" / 10 · "+t(p.t)),el("div","big",p.q));
+  let done=false;
+  opts.forEach(o=>{const b=el("button","opt",o);b.onclick=()=>{if(done)return;done=true;
+   if(o===p.a){score++;b.classList.add("ok")}else{b.classList.add("no");wrong.push(p);[...m.querySelectorAll(".opt")].find(x=>x.textContent===p.a).classList.add("ok")}
+   n++;m.append(btn(n>=10?t("result"):t("next"),next,"pri"))};m.append(b)})};
+ next()}
+
+function sensei(m){
+ if(!senseiNode){
+  senseiNode=el("div");const chat=el("div");chat.id="chat";
+  const add=(c,x)=>{const d=el("div","msg "+c,x);chat.appendChild(d);d.scrollIntoView({block:"end"});return d};
+  add("bot","こんにちは！ "+t("greet"));
+  const quick=el("div","row"),inp=el("input");inp.placeholder=t("ph");
+  const ask=async x=>{x=(x||"").trim();if(!x||busy)return;
+   sample=sample||await CL.use("sample").catch(()=>null);
+   if(!sample){add("bot",t("nosample"));return}
+   busy=true;inp.value="";add("me",x);hist.push({role:"user",content:x});
+   const INSTR="You are a patient Japanese teacher (Sensei) helping a student prepare for the JLPT N5. The student’s language is "+LANG+": write ALL explanations, feedback and tips in "+LANG+" using its native script. Show Japanese text together with romaji. If the student writes Japanese with mistakes, correct them and explain why. Go in small steps and end with one short practice question. If asked for a mock test, give 5 multiple-choice N5 questions and check the answers. Keep replies short and encouraging.";
+   const msgs=hist.map((h,i)=>({role:h.role,content:i===0?INSTR+"\n\nStudent’s first message: "+h.content:h.content}));
+   const out=add("bot","…");
+   try{const r=await sample(msgs,{cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;hist.push({role:"assistant",content:r.text})}
+   catch(e){hist.pop();out.textContent=t("err")}
+   busy=false};
+  ["s1","s2","s3","s4"].forEach(k=>quick.append(btn(t(k),()=>ask(t(k)))));
+  const row=el("div","inrow");row.append(inp,btn(t("send"),()=>ask(inp.value),"pri"));
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter")ask(inp.value)});
+  senseiNode.append(chat,quick,row)}
+ m.appendChild(senseiNode)}
+
+try{LANG=localStorage.getItem("lang")}catch(e){}
+LANG?boot():langScreen(M);
+</script>
+</body>
+</html>
